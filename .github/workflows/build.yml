@@ -1,0 +1,56 @@
+# Сборка .deb по тегу vX.Y.Z и публикация в Releases.
+# ВНИМАНИЕ: workflow не проверялся, возможно, придётся подправить шаги Theos/SDK.
+name: build
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Theos (+ Linux toolchain)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential fakeroot git curl perl rsync libncurses6 libxml2 dpkg dpkg-dev bzip2
+          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          curl -sL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain.tar.xz -o tc.tar.xz
+          mkdir -p "$HOME/theos/toolchain" && tar -xf tc.tar.xz -C "$HOME/theos/toolchain"
+
+      - name: Get iOS 10.3 SDK
+        run: |
+          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
+          rm -rf "$HOME/theos/sdks" && mkdir -p "$HOME/theos/sdks"
+          cp -R /tmp/sdks/iPhoneOS10.3.sdk "$HOME/theos/sdks/"
+
+      - name: Build
+        run: make package FINALPACKAGE=1
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: packages/*.deb
+
+      # Репозиторий для Cydia: GitHub Pages (ветка gh-pages), всегда последняя версия
+      - name: Build Cydia repo
+        run: |
+          mkdir -p repo && cp packages/*.deb repo/
+          cd repo
+          dpkg-scanpackages -m . /dev/null > Packages
+          bzip2 -k -f Packages
+          gzip -k -f Packages
+          printf 'Origin: DesktopMode\nLabel: DesktopMode\nSuite: stable\nVersion: 1.0\nCodename: ios\nArchitectures: iphoneos-arm\nComponents: main\nDescription: DesktopMode tweak repo\n' > Release
+
+      - name: Publish repo to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./repo

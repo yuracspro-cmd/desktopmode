@@ -1,0 +1,9 @@
+Package: ai.local.desktopmode
+Name: DesktopMode
+Depends: mobilesubstrate
+Version: 0.5.2
+Architecture: iphoneos-arm
+Description: Desktop mode on an external display
+Maintainer: you
+Author: you
+Section: Tweaks
