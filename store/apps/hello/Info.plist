@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key>
+    <string>HelloApp</string>
+    <key>CFBundleIdentifier</key>
+    <string>ai.local.desktopmode.hello</string>
+    <key>CFBundleName</key>
+    <string>HelloApp</string>
+    <key>CFBundlePackageType</key>
+    <string>BNDL</string>
+    <key>CFBundleVersion</key>
+    <string>0.1.0</string>
+    <key>NSPrincipalClass</key>
+    <string>HelloAppView</string>
+    <key>DMAppId</key>
+    <string>hello</string>
+    <key>DMAppVersion</key>
+    <string>0.1.0</string>
+    <key>DMAppSummary</key>
+    <string>Example app: counts clicks inside its window</string>
+    <key>DMAppAuthor</key>
+    <string>DesktopMode</string>
+    <key>DMRequires</key>
+    <string>0.6.0</string>
+    <key>DMAppName</key>
+    <string>Hello</string>
+    <key>DMDefaultWidth</key>
+    <integer>420</integer>
+    <key>DMDefaultHeight</key>
+    <integer>260</integer>
+    <key>DMInDock</key>
+    <true/>
+</dict>
+</plist>
