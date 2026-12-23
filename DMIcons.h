@@ -5,7 +5,8 @@ typedef NS_ENUM(NSInteger, DMIconKind) {
     DMIconNotes = 1,
     DMIconSettings = 2,
     DMIconBrowser = 3,
-    DMIconLaunchpad = 4
+    DMIconLaunchpad = 4,
+    DMIconStore = 5
 };
 
 #ifdef __cplusplus
@@ -19,7 +20,7 @@ UIImage *DMMakeWallpaper(CGSize size);
 UIImage *DMMakeRowGlyph(BOOL folder, CGFloat size);
 
 // Ваши картинки: /var/mobile/DesktopMode/icons/<name>.png (или .jpg).
-// Имена: files notes settings browser launchpad apple folder file cursor
+// Имена: files notes settings browser launchpad store apple folder file cursor
 // Если файла нет, берётся нарисованная кодом иконка.
 UIImage *DMUserImage(NSString *name);
 UIImage *DMIconNamed(NSString *name, DMIconKind fallback, CGFloat size);

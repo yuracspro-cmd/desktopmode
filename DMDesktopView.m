@@ -3,6 +3,8 @@
 #import "DMIcons.h"
 #import "DMWindowView.h"
 #import "DMApps.h"
+#import "DMAppRegistry.h"
+#import "DMStore.h"
 #import "DMLog.h"
 #import "DMSettings.h"
 #import <QuartzCore/QuartzCore.h>
@@ -26,6 +28,12 @@ static CGFloat kDockH = 88.0;
 @property (nonatomic, strong) UILabel *appNameLabel;
 @property (nonatomic, strong) NSArray<UILabel *> *menuLabels;
 @property (nonatomic, strong) UILabel *clockLabel;
+@property (nonatomic, strong) UILabel *batteryLabel;
+@property (nonatomic, strong) UIView *ctxMenu;
+@property (nonatomic, strong) UIView *ctxHighlight;
+@property (nonatomic, strong) NSArray<NSValue *> *ctxRows;
+@property (nonatomic, strong) NSArray *ctxActions;
+@property (nonatomic, assign) BOOL downInCtx;
 @property (nonatomic, strong) UIView *dock;
 @property (nonatomic, strong) NSMutableArray<UIImageView *> *dockIcons;
 @property (nonatomic, strong) NSMutableArray<UIView *> *dockDots;
@@ -84,6 +92,8 @@ static CGFloat kDockH = 88.0;
     [self addSubview:_windowLayer];
 
     [self buildMenuBar];
+    [self registerBuiltinApps];
+    [[DMAppRegistry shared] reload];
     [self buildDock];
 
     UIImage *cur = DMMakeCursorImage(1.3);
@@ -168,6 +178,13 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     _clockLabel.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
     [_menuBar addSubview:_clockLabel];
 
+    [UIDevice currentDevice].batteryMonitoringEnabled = YES;
+    _batteryLabel = DMMenuLabel(@"", NO);
+    _batteryLabel.textAlignment = NSTextAlignmentRight;
+    _batteryLabel.frame = CGRectMake(w - 290, (kMenuH - 20) / 2, 100, 20);
+    _batteryLabel.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    [_menuBar addSubview:_batteryLabel];
+
     [self layoutMenu];
 }
 
@@ -208,13 +225,8 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     kDockH = kIconSize + 26.0;
     if (_dock) [_dock removeFromSuperview];
 
-    NSArray *items = @[
-        @{ @"id": @"launchpad", @"kind": @(DMIconLaunchpad) },
-        @{ @"id": @"files",     @"kind": @(DMIconFiles) },
-        @{ @"id": @"browser",   @"kind": @(DMIconBrowser) },
-        @{ @"id": @"notes",     @"kind": @(DMIconNotes) },
-        @{ @"id": @"settings",  @"kind": @(DMIconSettings) }
-    ];
+    NSMutableArray<NSString *> *items = [NSMutableArray arrayWithObject:@"launchpad"];
+    for (DMAppInfo *app in [DMAppRegistry shared].dockApps) [items addObject:app.appId];
     NSUInteger n = items.count;
     CGFloat dockW = n * kIconSize + (n - 1) * kIconGap + 2 * kDockPadX;
     CGSize sz = self.bounds.size;
@@ -239,10 +251,10 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     _dockBaseFrames = [NSMutableArray array];
 
     for (NSUInteger i = 0; i < n; i++) {
-        NSDictionary *it = items[i];
+        NSString *itemId = items[i];
         CGRect fr = CGRectMake(kDockPadX + i * (kIconSize + kIconGap), 12, kIconSize, kIconSize);
         UIImageView *iv = [[UIImageView alloc] initWithFrame:fr];
-        iv.image = DMIconNamed(it[@"id"], (DMIconKind)[it[@"kind"] integerValue], kIconSize);
+        iv.image = [self iconForAppId:itemId size:kIconSize];
         [_dock addSubview:iv];
 
         UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(CGRectGetMidX(fr) - 2.5, kDockH - 9, 5, 5)];
@@ -253,13 +265,22 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
 
         [_dockIcons addObject:iv];
         [_dockDots addObject:dot];
-        [_dockIds addObject:it[@"id"]];
+        [_dockIds addObject:itemId];
         [_dockBaseFrames addObject:[NSValue valueWithCGRect:fr]];
     }
 }
 
 - (void)updateClock {
     _clockLabel.text = [_clockFormatter stringFromDate:[NSDate date]];
+
+    UIDevice *dev = [UIDevice currentDevice];
+    float lvl = dev.batteryLevel;
+    if (lvl < 0) {
+        _batteryLabel.text = @"";
+    } else {
+        BOOL charging = (dev.batteryState == UIDeviceBatteryStateCharging);
+        _batteryLabel.text = [NSString stringWithFormat:@"%@%d%%", charging ? @"\u26A1 " : @"", (int)roundf(lvl * 100)];
+    }
 }
 
 #pragma mark - Windows
@@ -308,6 +329,8 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
 
 - (void)reloadAssets {
     DMClearIconCache();
+    [[DMAppRegistry shared] reload];
+    [[DMAppRegistry shared] clearIconCache];
     CGSize sz = self.bounds.size;
     UIImage *img = DMLoadUserWallpaper(sz);
     if (!img) img = DMMakeWallpaper(CGSizeMake(MAX(sz.width / 2, 320), MAX(sz.height / 2, 180)));
@@ -324,13 +347,10 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
 
 #pragma mark - Launchpad
 
-static NSArray<NSDictionary *> *DMLaunchApps(void) {
-    return @[
-        @{ @"id": @"files",    @"title": @"Files",    @"kind": @(DMIconFiles) },
-        @{ @"id": @"browser",  @"title": @"Browser",  @"kind": @(DMIconBrowser) },
-        @{ @"id": @"notes",    @"title": @"Notes",    @"kind": @(DMIconNotes) },
-        @{ @"id": @"settings", @"title": @"Settings", @"kind": @(DMIconSettings) },
-    ];
+- (UIImage *)iconForAppId:(NSString *)appId size:(CGFloat)size {
+    if ([appId isEqualToString:@"launchpad"]) return DMIconNamed(@"launchpad", DMIconLaunchpad, size);
+    DMAppInfo *app = [[DMAppRegistry shared] appForId:appId];
+    return app ? [[DMAppRegistry shared] iconForApp:app size:size] : nil;
 }
 
 - (void)openLaunchpad {
@@ -361,7 +381,7 @@ static NSArray<NSDictionary *> *DMLaunchApps(void) {
     sl.font = [UIFont systemFontOfSize:15];
     [search addSubview:sl];
 
-    NSArray *apps = DMLaunchApps();
+    NSArray<DMAppInfo *> *apps = [DMAppRegistry shared].apps;
     const CGFloat icon = 108, cellW = 180, cellH = 172;
     NSUInteger n = apps.count;
     NSUInteger cols = MIN((NSUInteger)7, n);
@@ -372,21 +392,21 @@ static NSArray<NSDictionary *> *DMLaunchApps(void) {
     _launchIds = [NSMutableArray array];
     _launchCells = [NSMutableArray array];
     for (NSUInteger i = 0; i < n; i++) {
-        NSDictionary *a = apps[i];
+        DMAppInfo *a = apps[i];
         CGFloat cx = x0 + (CGFloat)(i % cols) * cellW;
         CGFloat cy = y0 + (CGFloat)(i / cols) * cellH;
         UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(cx + (cellW - icon) / 2, cy, icon, icon)];
-        iv.image = DMIconNamed(a[@"id"], (DMIconKind)[a[@"kind"] integerValue], icon);
+        iv.image = [[DMAppRegistry shared] iconForApp:a size:icon];
         [lp addSubview:iv];
         UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(cx, cy + icon + 10, cellW, 22)];
-        l.text = a[@"title"];
+        l.text = a.name;
         l.textAlignment = NSTextAlignmentCenter;
         l.textColor = [UIColor whiteColor];
         l.font = DMFont(16, 0.23);
         l.shadowColor = [UIColor colorWithWhite:0 alpha:0.5];
         l.shadowOffset = CGSizeMake(0, 1);
         [lp addSubview:l];
-        [_launchIds addObject:a[@"id"]];
+        [_launchIds addObject:a.appId];
         [_launchCells addObject:[NSValue valueWithCGRect:CGRectMake(cx, cy, cellW, cellH - 20)]];
     }
 
@@ -423,6 +443,52 @@ static NSArray<NSDictionary *> *DMLaunchApps(void) {
     return -1;
 }
 
+- (void)appsDidChange {
+    [[DMAppRegistry shared] reload];
+    [[DMAppRegistry shared] clearIconCache];
+    [self buildDock];
+    [self refreshDock];
+}
+
+- (void)registerBuiltinApps {
+    DMAppRegistry *reg = [DMAppRegistry shared];
+
+    void (^add)(NSString *, NSString *, DMIconKind, CGSize, UIView *(^)(CGSize, DMDesktopView *)) =
+    ^(NSString *aid, NSString *name, DMIconKind kind, CGSize size, UIView *(^factory)(CGSize, DMDesktopView *)) {
+        DMAppInfo *a = [[DMAppInfo alloc] init];
+        a.appId = aid;
+        a.name = name;
+        a.iconKind = kind;
+        a.defaultSize = size;
+        a.inDock = YES;
+        a.factory = factory;
+        [reg registerBuiltin:a];
+    };
+
+    add(@"files", @"Files", DMIconFiles, CGSizeMake(640, 380), ^UIView *(CGSize cs, DMDesktopView *d) {
+        return [[DMFilesContent alloc] initWithFrame:CGRectMake(0, 0, cs.width, cs.height)];
+    });
+    add(@"browser", @"Browser", DMIconBrowser, CGSizeMake(980, 620), ^UIView *(CGSize cs, DMDesktopView *d) {
+        return [[DMBrowserContent alloc] initWithFrame:CGRectMake(0, 0, cs.width, cs.height)];
+    });
+    add(@"notes", @"Notes", DMIconNotes, CGSizeMake(520, 360), ^UIView *(CGSize cs, DMDesktopView *d) {
+        return [[DMNotesContent alloc] initWithFrame:CGRectMake(0, 0, cs.width, cs.height)];
+    });
+    add(@"store", @"Store", DMIconStore, CGSizeMake(720, 480), ^UIView *(CGSize cs, DMDesktopView *d) {
+        DMStoreContent *st = [[DMStoreContent alloc] initWithFrame:CGRectMake(0, 0, cs.width, cs.height)];
+        st.desktop = d;
+        return st;
+    });
+    add(@"settings", @"Settings", DMIconSettings, CGSizeMake(780, 500), ^UIView *(CGSize cs, DMDesktopView *d) {
+        DMSettingsContent *sc = [[DMSettingsContent alloc] initWithFrame:CGRectMake(0, 0, cs.width, cs.height)];
+        sc.screenSize = d.bounds.size;
+        sc.screenScale = [d externalScale];
+        __weak DMDesktopView *wd = d;   // у каждого стола (основной и «второй экран») свой обработчик
+        sc.onChange = ^(NSString *key) { [wd applySettingKey:key]; };
+        return sc;
+    });
+}
+
 - (void)openApp:(NSString *)appId {
     if ([appId isEqualToString:@"launchpad"]) {
         if (_launchOpen) [self closeLaunchpad]; else [self openLaunchpad];
@@ -438,34 +504,12 @@ static NSArray<NSDictionary *> *DMLaunchApps(void) {
         return;
     }
 
-    UIView *content = nil;
-    NSString *title = nil;
-    CGSize cs = CGSizeZero;
-
-    if ([appId isEqualToString:@"files"]) {
-        cs = CGSizeMake(640, 380);
-        title = @"Files";
-        content = [[DMFilesContent alloc] initWithFrame:CGRectMake(0, 0, cs.width, cs.height)];
-    } else if ([appId isEqualToString:@"notes"]) {
-        cs = CGSizeMake(520, 360);
-        title = @"Notes";
-        content = [[DMNotesContent alloc] initWithFrame:CGRectMake(0, 0, cs.width, cs.height)];
-    } else if ([appId isEqualToString:@"browser"]) {
-        cs = CGSizeMake(980, 620);
-        title = @"Browser";
-        content = [[DMBrowserContent alloc] initWithFrame:CGRectMake(0, 0, cs.width, cs.height)];
-    } else if ([appId isEqualToString:@"settings"]) {
-        cs = CGSizeMake(780, 500);
-        title = @"Settings";
-        DMSettingsContent *sc = [[DMSettingsContent alloc] initWithFrame:CGRectMake(0, 0, cs.width, cs.height)];
-        sc.screenSize = self.bounds.size;
-        sc.screenScale = [self externalScale];
-        __weak DMDesktopView *weakSelf = self;
-        sc.onChange = ^(NSString *key) { [weakSelf applySettingKey:key]; };
-        content = sc;
-    } else {
-        return;
-    }
+    DMAppInfo *app = [[DMAppRegistry shared] appForId:appId];
+    if (!app) return;
+    CGSize cs = app.defaultSize;
+    NSString *title = app.name;
+    UIView *content = [[DMAppRegistry shared] makeContentForApp:app size:cs desktop:self];
+    if (!content) return;
 
     CGFloat step = (CGFloat)(_cascade % 5) * 34.0;
     _cascade++;
@@ -504,6 +548,7 @@ static NSArray<NSDictionary *> *DMLaunchApps(void) {
 }
 
 - (void)closeWindow:(DMWindowView *)w {
+    if ([w.contentView respondsToSelector:@selector(dm_appWillClose)]) [(id<DMAppContent>)w.contentView dm_appWillClose];
     if (_focusedInput && [(UIView *)_focusedInput isDescendantOfView:w]) [self resignInput];
     [w removeFromSuperview];
     [_windows removeObject:w];
@@ -546,6 +591,7 @@ static NSArray<NSDictionary *> *DMLaunchApps(void) {
 }
 
 - (void)updateHover {
+    [self updateCtxHighlight];
     if (!_magnify || DMPerfMode() == 0) return;
     CGPoint lp = [_dock convertPoint:_cursor fromView:self];
     BOOL near = (lp.y > -30 && lp.y < kDockH + 10 && lp.x > -30 && lp.x < _dock.bounds.size.width + 30);
@@ -628,6 +674,7 @@ static NSArray<NSDictionary *> *DMLaunchApps(void) {
     _downPoint = _cursor;
     _dragMode = DMDragNone;
     _downWindow = nil;
+    if (_ctxMenu) { _downInCtx = YES; return; }
     _downInMenu = (_cursor.y < kMenuH);
     _downInDock = ([self dockIndexAtPoint:_cursor] >= 0);
     if (_downInMenu || _downInDock) return;
@@ -655,6 +702,11 @@ static NSArray<NSDictionary *> *DMLaunchApps(void) {
 - (void)pointerUp {
     if (!_isDown) return;
     _isDown = NO;
+    if (_downInCtx) {
+        _downInCtx = NO;
+        [self activateContextMenu];
+        return;
+    }
     if (_downWindow) _downWindow.layer.shouldRasterize = NO;
 
     CGFloat dist = hypotf(_cursor.x - _downPoint.x, _cursor.y - _downPoint.y);
@@ -664,6 +716,7 @@ static NSArray<NSDictionary *> *DMLaunchApps(void) {
 
     if (moved) {
         _clickCount = 0;
+        if (mode == DMDragMove && _downWindow) [self snapWindow:_downWindow];
         return;
     }
     if (mode == DMDragResize) return;
@@ -784,9 +837,144 @@ static NSArray<NSDictionary *> *DMLaunchApps(void) {
     [self resignInput];
 }
 
+#pragma mark - Snap
+
+// Прилипание окна: к левому/правому краю — половина экрана, к верхнему — на весь экран
+- (void)snapWindow:(DMWindowView *)w {
+    static const CGFloat kSnap = 6.0;
+    CGSize sz = self.bounds.size;
+    CGFloat top = kMenuH + 6;
+    CGFloat h = sz.height - top - (kDockH + 24);
+    CGRect target;
+
+    if (_cursor.y <= kMenuH + kSnap) {
+        if (!w.zoomed) [self toggleZoom:w];
+        return;
+    } else if (_cursor.x <= kSnap) {
+        target = CGRectMake(8, top, sz.width / 2 - 12, h);
+    } else if (_cursor.x >= sz.width - kSnap) {
+        target = CGRectMake(sz.width / 2 + 4, top, sz.width / 2 - 12, h);
+    } else {
+        return;
+    }
+    w.zoomed = NO;
+    [UIView animateWithDuration:DMAnimDuration(0.20) animations:^{
+        w.frame = target;
+    }];
+}
+
+#pragma mark - Context menu (правая кнопка)
+
+- (void)dismissContextMenu {
+    [_ctxMenu removeFromSuperview];
+    _ctxMenu = nil;
+    _ctxHighlight = nil;
+    _ctxRows = nil;
+    _ctxActions = nil;
+    _downInCtx = NO;
+}
+
+- (void)showContextMenuWithTitles:(NSArray<NSString *> *)titles actions:(NSArray *)actions {
+    const CGFloat rowH = 34, menuW = 190, pad = 6;
+    CGSize sz = self.bounds.size;
+    CGFloat menuH = pad * 2 + rowH * titles.count;
+    CGFloat x = MIN(_cursor.x, sz.width - menuW - 4);
+    CGFloat y = MIN(_cursor.y, sz.height - menuH - 4);
+
+    UIView *m = [[UIView alloc] initWithFrame:CGRectMake(x, y, menuW, menuH)];
+    m.backgroundColor = [UIColor colorWithWhite:0.14 alpha:0.94];
+    m.layer.cornerRadius = 9;
+    m.layer.borderWidth = 1;
+    m.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor;
+    m.userInteractionEnabled = NO;
+
+    UIView *hl = [[UIView alloc] initWithFrame:CGRectMake(pad, pad, menuW - 2 * pad, rowH)];
+    hl.backgroundColor = [UIColor colorWithRed:0.25 green:0.50 blue:0.95 alpha:1];
+    hl.layer.cornerRadius = 5;
+    hl.hidden = YES;
+    [m addSubview:hl];
+
+    NSMutableArray *rows = [NSMutableArray array];
+    for (NSUInteger i = 0; i < titles.count; i++) {
+        CGRect r = CGRectMake(pad, pad + i * rowH, menuW - 2 * pad, rowH);
+        UILabel *l = [[UILabel alloc] initWithFrame:CGRectInset(r, 10, 0)];
+        l.text = titles[i];
+        l.textColor = [UIColor whiteColor];
+        l.font = [UIFont systemFontOfSize:15];
+        [m addSubview:l];
+        [rows addObject:[NSValue valueWithCGRect:CGRectOffset(r, x, y)]];
+    }
+
+    if (_cursorView) [self insertSubview:m belowSubview:_cursorView];
+    else [self addSubview:m];
+    _ctxMenu = m;
+    _ctxHighlight = hl;
+    _ctxRows = rows;
+    _ctxActions = actions;
+    [self updateCtxHighlight];
+}
+
+- (NSInteger)ctxRowAtPoint:(CGPoint)p {
+    for (NSUInteger i = 0; i < _ctxRows.count; i++) {
+        if (CGRectContainsPoint([_ctxRows[i] CGRectValue], p)) return (NSInteger)i;
+    }
+    return -1;
+}
+
+- (void)updateCtxHighlight {
+    if (!_ctxMenu) return;
+    NSInteger i = [self ctxRowAtPoint:_cursor];
+    if (i < 0) { _ctxHighlight.hidden = YES; return; }
+    CGRect r = [_ctxRows[(NSUInteger)i] CGRectValue];
+    _ctxHighlight.frame = [_ctxMenu convertRect:r fromView:self];
+    _ctxHighlight.hidden = NO;
+}
+
+- (void)activateContextMenu {
+    NSInteger i = [self ctxRowAtPoint:_cursor];
+    NSArray *actions = _ctxActions;
+    [self dismissContextMenu];
+    if (i >= 0 && (NSUInteger)i < actions.count) {
+        void (^act)(void) = actions[(NSUInteger)i];
+        act();
+    }
+}
+
 - (void)secondaryClick {
-    // Правая кнопка (касание двумя пальцами): пока зарезервирована
-    DMLog(@"secondary click at %@", NSStringFromCGPoint(_cursor));
+    if (_launchOpen || _cursor.y < kMenuH) return;
+    [self dismissContextMenu];
+
+    NSMutableArray *titles = [NSMutableArray array];
+    NSMutableArray *actions = [NSMutableArray array];
+    __weak DMDesktopView *ws = self;
+
+    NSInteger di = [self dockIndexAtPoint:_cursor];
+    DMWindowView *w = [self windowAtPoint:_cursor];
+
+    if (di >= 0) {
+        NSString *aid = _dockIds[(NSUInteger)di];
+        DMWindowView *aw = [self windowForApp:aid];
+        [titles addObject:@"Open"];
+        [actions addObject:[^{ [ws openApp:aid]; } copy]];
+        if (aw) {
+            [titles addObject:@"Close"];
+            [actions addObject:[^{ [ws closeWindow:aw]; } copy]];
+        }
+    } else if (w) {
+        [self focusWindow:w];
+        [titles addObject:@"Close"];
+        [actions addObject:[^{ [ws closeWindow:w]; } copy]];
+        [titles addObject:@"Minimize"];
+        [actions addObject:[^{ [ws minimizeWindow:w]; } copy]];
+        [titles addObject:(w.zoomed ? @"Restore" : @"Zoom")];
+        [actions addObject:[^{ [ws toggleZoom:w]; } copy]];
+    } else {
+        [titles addObject:@"Launchpad"];
+        [actions addObject:[^{ [ws openLaunchpad]; } copy]];
+        [titles addObject:@"Settings"];
+        [actions addObject:[^{ [ws openApp:@"settings"]; } copy]];
+    }
+    [self showContextMenuWithTitles:titles actions:actions];
 }
 
 - (void)scrollBy:(CGPoint)d {

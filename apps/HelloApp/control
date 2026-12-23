@@ -1,0 +1,9 @@
+Package: ai.local.desktopmode.hello
+Name: DesktopMode Hello (example app)
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Example application package for DesktopMode
+Maintainer: DesktopMode
+Author: DesktopMode
+Section: Tweaks
+Depends: ai.local.desktopmode (>= 0.6.0)

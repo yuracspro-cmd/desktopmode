@@ -839,6 +839,11 @@ static const CGFloat kPad = 26.0;
         @[ @"Architecture", sizeof(void *) == 4 ? @"armv7 (32-bit)" : @"arm64" ],
     ]];
 
+    [self addSectionTitle:@"DesktopMode"];
+    [self addCard:@[
+        @[ @"Version", DMTweakVersion() ],
+    ]];
+
     [self addSectionTitle:@"iOS"];
     NSString *build = DMSysctlString("kern.osversion") ?: @"?";
     NSTimeInterval up = [NSProcessInfo processInfo].systemUptime;
@@ -903,7 +908,7 @@ static const CGFloat kPad = 26.0;
 
     [self addSectionTitle:@"Icons"];
     NSMutableArray *rows = [NSMutableArray array];
-    for (NSString *n in @[ @"files", @"notes", @"browser", @"settings", @"launchpad", @"apple", @"folder", @"file", @"cursor", @"device" ]) {
+    for (NSString *n in @[ @"files", @"notes", @"browser", @"settings", @"launchpad", @"store", @"apple", @"folder", @"file", @"cursor", @"device" ]) {
         [rows addObject:@[ [n stringByAppendingString:@".png"], DMUserImage(n) ? @"found" : @"default" ]];
     }
     [self addCard:rows];

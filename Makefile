@@ -6,7 +6,7 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = DesktopMode
 
-DesktopMode_FILES = Tweak.xm DMLog.m DMUtil.m DMSettings.m DMIcons.m DMWindowView.m DMApps.m DMDesktopView.m DMTouchpad.m
+DesktopMode_FILES = Tweak.xm DMLog.m DMUtil.m DMSettings.m DMIcons.m DMWindowView.m DMApps.m DMAppRegistry.m DMStore.m DMDesktopView.m DMTouchpad.m
 DesktopMode_FRAMEWORKS = UIKit QuartzCore CoreGraphics
 DesktopMode_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 DesktopMode_LDFLAGS = -Wl,-undefined,dynamic_lookup

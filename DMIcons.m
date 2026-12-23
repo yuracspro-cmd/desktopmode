@@ -109,6 +109,35 @@ UIImage *DMMakeAppIcon(DMIconKind kind, CGFloat s) {
             [cols[(NSUInteger)i] setFill];
             [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(cx - d / 2, cy - d / 2, d, d)] fill];
         }
+    } else if (kind == DMIconStore) {
+        DMDrawLinear(c, r,
+                     [UIColor colorWithRed:0.62 green:0.55 blue:1.00 alpha:1],
+                     [UIColor colorWithRed:0.30 green:0.28 blue:0.88 alpha:1]);
+        // сумка: ручка и корпус
+        [[UIColor colorWithWhite:1 alpha:0.96] setStroke];
+        UIBezierPath *handle = [UIBezierPath bezierPath];
+        [handle moveToPoint:CGPointMake(s * 0.36, s * 0.42)];
+        [handle addCurveToPoint:CGPointMake(s * 0.64, s * 0.42)
+                  controlPoint1:CGPointMake(s * 0.36, s * 0.16)
+                  controlPoint2:CGPointMake(s * 0.64, s * 0.16)];
+        handle.lineWidth = s * 0.055;
+        handle.lineCapStyle = kCGLineCapRound;
+        [handle stroke];
+        [[UIColor colorWithWhite:1 alpha:0.97] setFill];
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(s * 0.22, s * 0.38, s * 0.56, s * 0.42)
+                                    cornerRadius:s * 0.07] fill];
+        // стрелка вниз на сумке
+        [[UIColor colorWithRed:0.34 green:0.30 blue:0.90 alpha:1] setFill];
+        UIBezierPath *arrow = [UIBezierPath bezierPath];
+        [arrow moveToPoint:CGPointMake(s * 0.46, s * 0.47)];
+        [arrow addLineToPoint:CGPointMake(s * 0.54, s * 0.47)];
+        [arrow addLineToPoint:CGPointMake(s * 0.54, s * 0.56)];
+        [arrow addLineToPoint:CGPointMake(s * 0.60, s * 0.56)];
+        [arrow addLineToPoint:CGPointMake(s * 0.50, s * 0.67)];
+        [arrow addLineToPoint:CGPointMake(s * 0.40, s * 0.56)];
+        [arrow addLineToPoint:CGPointMake(s * 0.46, s * 0.56)];
+        [arrow closePath];
+        [arrow fill];
     } else {
         DMDrawLinear(c, r,
                      [UIColor colorWithRed:0.74 green:0.76 blue:0.80 alpha:1],

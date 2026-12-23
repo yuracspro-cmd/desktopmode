@@ -1,7 +1,7 @@
 Package: ai.local.desktopmode
 Name: DesktopMode
 Depends: mobilesubstrate
-Version: 0.5.2
+Version: 0.7.0
 Architecture: iphoneos-arm
 Description: Desktop mode on an external display
 Maintainer: you

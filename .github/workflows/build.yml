@@ -44,6 +44,21 @@ jobs:
         with:
           files: packages/*.deb
 
+      # Каталог для приложения Store: собираем примеры из apps/*, кладём в repo/store
+      - name: Build app packages and Store catalog
+        run: |
+          mkdir -p /tmp/storesrc repo
+          for d in apps/*/; do
+            [ -f "${d}Makefile" ] || continue
+            make -C "$d" package FINALPACKAGE=1
+            for deb in "${d}"packages/*.deb; do
+              x=$(mktemp -d)
+              dpkg-deb -x "$deb" "$x"
+              cp -R "$x"/Library/DesktopMode/Apps/*.dmapp /tmp/storesrc/
+            done
+          done
+          python3 tools/build_store.py /tmp/storesrc --out repo/store
+
       # Репозиторий для Cydia: GitHub Pages (ветка gh-pages), всегда последняя версия
       - name: Build Cydia repo
         run: |
