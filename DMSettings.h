@@ -6,6 +6,7 @@
 - (BOOL)boolForKey:(NSString *)key default:(BOOL)def;
 - (NSInteger)intForKey:(NSString *)key default:(NSInteger)def;
 - (void)setBool:(BOOL)v forKey:(NSString *)key;
+- (NSString *)stringForKey:(NSString *)key;   // nil, если нет
 - (void)setInt:(NSInteger)v forKey:(NSString *)key;
 @end
 

@@ -1,7 +1,12 @@
 #import "DMSettings.h"
+#import "DMUtil.h"
 
-static NSString *const kDir = @"/var/mobile/DesktopMode";
-static NSString *const kFile = @"/var/mobile/DesktopMode/settings.plist";
+// Старое место (до 0.8.0): оттуда настройки переносятся один раз
+static NSString *const kOldFile = @"/var/mobile/DesktopMode/settings.plist";
+
+static NSString *DMSettingsFile(void) {
+    return [DMDataDirectory() stringByAppendingPathComponent:@"settings.plist"];
+}
 
 @implementation DMSettings {
     NSMutableDictionary *_d;
@@ -17,15 +22,17 @@ static NSString *const kFile = @"/var/mobile/DesktopMode/settings.plist";
 - (instancetype)init {
     self = [super init];
     if (!self) return nil;
-    _d = [NSMutableDictionary dictionaryWithContentsOfFile:kFile];
+    _d = [NSMutableDictionary dictionaryWithContentsOfFile:DMSettingsFile()];
+    if (!_d) {
+        _d = [NSMutableDictionary dictionaryWithContentsOfFile:kOldFile];   // миграция
+        if (_d) [_d writeToFile:DMSettingsFile() atomically:YES];
+    }
     if (!_d) _d = [NSMutableDictionary dictionary];
     return self;
 }
 
 - (void)save {
-    [[NSFileManager defaultManager] createDirectoryAtPath:kDir
-                              withIntermediateDirectories:YES attributes:nil error:nil];
-    [_d writeToFile:kFile atomically:YES];
+    [_d writeToFile:DMSettingsFile() atomically:YES];
 }
 
 - (BOOL)boolForKey:(NSString *)key default:(BOOL)def {
@@ -41,6 +48,11 @@ static NSString *const kFile = @"/var/mobile/DesktopMode/settings.plist";
 - (void)setBool:(BOOL)v forKey:(NSString *)key {
     _d[key] = @(v);
     [self save];
+}
+
+- (NSString *)stringForKey:(NSString *)key {
+    id v = _d[key];
+    return [v isKindOfClass:[NSString class]] ? v : nil;
 }
 
 - (void)setInt:(NSInteger)v forKey:(NSString *)key {

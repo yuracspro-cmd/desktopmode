@@ -3,7 +3,7 @@
 
 @class DMDesktopView;
 
-// Каталог, куда Store устанавливает пакеты (доступен на запись пользователю mobile)
+// Каталог, куда Store устанавливает пакеты: /var/mobile/Library/DesktopMode/Apps (доступен на запись пользователю mobile)
 FOUNDATION_EXPORT NSString *DMUserAppsDirectory(void);
 // Иконка-заглушка: цветная плашка с первой буквой названия
 FOUNDATION_EXPORT UIImage *DMMakeLetterIcon(NSString *name, NSString *key, CGFloat size);
@@ -29,7 +29,8 @@ FOUNDATION_EXPORT UIImage *DMMakeLetterIcon(NSString *name, NSString *key, CGFlo
 @end
 
 // Каталог приложений. Встроенные регистрируются кодом, остальные ищутся в каталогах:
-//   /var/mobile/DesktopMode/Apps/*.dmapp   (ваши, имеют приоритет)
+//   /var/mobile/Library/DesktopMode/Apps/*.dmapp   (Store и ваши, приоритет)
+//   /var/mobile/DesktopMode/Apps/*.dmapp           (старое место, тоже читается)
 //   /Library/DesktopMode/Apps/*.dmapp      (из пакетов)
 // Формат пакета см. docs/APPS.md
 @interface DMAppRegistry : NSObject

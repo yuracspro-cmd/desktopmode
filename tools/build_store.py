@@ -6,7 +6,8 @@
 Для каждого пакета копирует его файлы в <out>/apps/<id>/ и считает SHA-256.
 Метаданные берутся из Info.plist пакета:
   DMAppId, DMAppName, DMAppVersion (или CFBundleVersion),
-  DMAppSummary, DMAppAuthor, DMRequires (минимальная версия DesktopMode)
+  DMAppSummary, DMAppAuthor, DMAppCategory, DMFeatured (показать на «Discover» крупно),
+  DMRequires (минимальная версия DesktopMode)
 """
 import argparse
 import datetime
@@ -78,6 +79,8 @@ def main():
                 "version": str(info.get("DMAppVersion") or info.get("CFBundleVersion") or "0"),
                 "summary": info.get("DMAppSummary", ""),
                 "author": info.get("DMAppAuthor", ""),
+                "category": info.get("DMAppCategory", "Apps"),
+                "featured": bool(info.get("DMFeatured", False)),
                 "base": "apps/%s/" % app_id,
                 "files": files,
             }

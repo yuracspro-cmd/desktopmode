@@ -1,8 +1,9 @@
 #import "DMIcons.h"
+#import "DMUtil.h"
 
 // Сначала ваши файлы в /var/mobile/DesktopMode, потом стандартные из пакета в /Library/DesktopMode
 static NSArray<NSString *> *DMAssetDirs(void) {
-    return @[ @"/var/mobile/DesktopMode", @"/Library/DesktopMode" ];
+    return @[ DMDataDirectory(), @"/var/mobile/DesktopMode", @"/Library/DesktopMode" ];
 }
 
 

@@ -1,6 +1,7 @@
 #import "DMUtil.h"
 #import "DMWindowView.h"
 #import "DMSettings.h"
+#import "DMTheme.h"
 
 static const CGFloat kTitleH = 46.0;
 static const CGFloat kCorner = 20.0;
@@ -72,9 +73,25 @@ static UIView *DMMakeDot(void) {
     _contentView = content;
     if (content) [_body addSubview:content];
 
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applyChromeTheme)
+                                                 name:DMThemeDidChangeNotification object:nil];
+    [self applyChromeTheme];
     self.active = YES;
     [self setNeedsLayout];
     return self;
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+// Цвета рамки окна (заголовок, фон, линия) для светлой и тёмной темы
+- (void)applyChromeTheme {
+    BOOL d = DMThemeIsDark();
+    _body.backgroundColor = d ? [UIColor colorWithWhite:0.14 alpha:0.96] : [UIColor colorWithWhite:0.97 alpha:0.96];
+    _titleBar.backgroundColor = d ? [UIColor colorWithWhite:0.22 alpha:0.78] : [UIColor colorWithWhite:1.0 alpha:0.55];
+    _hairline.backgroundColor = d ? [UIColor colorWithWhite:1 alpha:0.12] : [UIColor colorWithWhite:0 alpha:0.10];
+    [self setActive:_active];
 }
 
 - (void)layoutSubviews {
@@ -101,10 +118,10 @@ static UIView *DMMakeDot(void) {
         _closeDot.backgroundColor = [UIColor colorWithRed:1.00 green:0.37 blue:0.34 alpha:1];
         _minDot.backgroundColor = [UIColor colorWithRed:1.00 green:0.74 blue:0.18 alpha:1];
         _zoomDot.backgroundColor = [UIColor colorWithRed:0.16 green:0.78 blue:0.25 alpha:1];
-        _titleLabel.textColor = [UIColor colorWithWhite:0.15 alpha:1];
+        _titleLabel.textColor = DMThemeIsDark() ? [UIColor colorWithWhite:0.92 alpha:1] : [UIColor colorWithWhite:0.15 alpha:1];
         self.layer.shadowOpacity = (DMPerfMode() == 0) ? 0 : 0.38;
     } else {
-        UIColor *grey = [UIColor colorWithWhite:0.80 alpha:1];
+        UIColor *grey = [UIColor colorWithWhite:(DMThemeIsDark() ? 0.35 : 0.80) alpha:1];
         _closeDot.backgroundColor = grey;
         _minDot.backgroundColor = grey;
         _zoomDot.backgroundColor = grey;

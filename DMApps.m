@@ -1,4 +1,5 @@
 #import "DMUtil.h"
+#import "DMTheme.h"
 #import "DMApps.h"
 #import "DMIcons.h"
 #import "DMSettings.h"
@@ -103,6 +104,7 @@ static UILabel *DMLabel(CGRect f, CGFloat size, CGFloat weight, UIColor *color) 
     }
     NSString *name = _entries[(NSUInteger)ip.row];
     cell.textLabel.text = name;
+    cell.textLabel.textColor = DMThemeColor(DMThemeText);
     cell.imageView.image = DMMakeRowGlyph([self isDirectory:name], 18);
     return cell;
 }
@@ -491,7 +493,7 @@ static const CGFloat kSideRowH = 34.0;
     _selected = sel;
     _hl.frame = CGRectMake(10, kSideRowTop + (CGFloat)sel * kSideRowH + 1, self.bounds.size.width - 20, kSideRowH - 2);
     for (NSUInteger i = 0; i < _titles.count; i++) {
-        _titles[i].textColor = ((NSInteger)i == sel) ? [UIColor whiteColor] : [UIColor colorWithWhite:0.1 alpha:1];
+        _titles[i].textColor = ((NSInteger)i == sel) ? [UIColor whiteColor] : DMThemeColor(DMThemeText);
     }
 }
 
@@ -802,6 +804,7 @@ static const CGFloat kPad = 26.0;
     else if ([tid isEqualToString:@"browser"]) [self buildBrowser];
     else [self buildPrivacy];
     _detail.contentSize = CGSizeMake([self detailWidth], _y + 10);
+    if (DMThemeIsDark()) DMThemeApplyToView(_detail);
 }
 
 - (void)buildAbout {
@@ -902,7 +905,7 @@ static const CGFloat kPad = 26.0;
 
     [self addCard:@[
         @[ @"Current", custom ? @"Your wallpaper" : @"Built-in gradient" ],
-        @[ @"Your file", @"/var/mobile/DesktopMode/wallpaper.jpg" ],
+        @[ @"Your file", @"/var/mobile/Library/DesktopMode/wallpaper.jpg" ],
         @[ @"Apply changes", [self pillButton:@"Reload wallpaper & icons" action:@selector(reloadTapped)] ],
     ]];
 
@@ -912,7 +915,7 @@ static const CGFloat kPad = 26.0;
         [rows addObject:@[ [n stringByAppendingString:@".png"], DMUserImage(n) ? @"found" : @"default" ]];
     }
     [self addCard:rows];
-    [self addNote:@"Default images come with the package (/Library/DesktopMode). Your own files in /var/mobile/DesktopMode (wallpaper.jpg and icons/NAME.png) override them: press Reload after changing. Missing files use built-in drawn icons."];
+    [self addNote:@"Default images come with the package (/Library/DesktopMode). Your own files in /var/mobile/Library/DesktopMode (wallpaper.jpg and icons/NAME.png) override them; settings and installed apps live there too and survive tweak updates: press Reload after changing. Missing files use built-in drawn icons."];
 }
 
 - (void)buildDock {
@@ -928,6 +931,7 @@ static const CGFloat kPad = 26.0;
     NSString *res = (_screenSize.width > 0)
         ? [NSString stringWithFormat:@"%.0f × %.0f", _screenSize.width, _screenSize.height] : @"-";
     [self addCard:@[
+        @[ @"Appearance", [self segmentForKey:@"darkTheme" titles:@[ @"Light", @"Dark" ] def:0 width:160] ],
         @[ @"Desktop resolution", res ],
         @[ @"Scale", [NSString stringWithFormat:@"@%.0fx", _screenScale > 0 ? _screenScale : 1] ],
         @[ @"Menu bar clock", [self segmentForKey:@"clock12" titles:@[ @"24-hour", @"12-hour" ] def:0 width:180] ],

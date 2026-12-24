@@ -103,3 +103,12 @@ NSInteger DMVersionCompare(NSString *a, NSString *b) {
     }
     return 0;
 }
+
+NSString *DMDataDirectory(void) {
+    static NSString *dir = @"/var/mobile/Library/DesktopMode";
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    });
+    return dir;
+}

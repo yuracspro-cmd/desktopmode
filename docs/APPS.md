@@ -15,8 +15,9 @@ Hello.dmapp/
 
 Search locations (the first one wins on duplicate ids):
 
-1. `/var/mobile/DesktopMode/Apps/`
-2. `/Library/DesktopMode/Apps/`
+1. `/var/mobile/Library/DesktopMode/Apps/` (Store installs here)
+2. `/var/mobile/DesktopMode/Apps/` (old location, still read)
+3. `/Library/DesktopMode/Apps/`
 
 The list is rescanned at startup and when "Reload assets" is pressed in Settings.
 
@@ -42,7 +43,7 @@ The principal class is created once per window and resized with the window (set 
 - `dm_wantsKeyInput` (same protocol): return `YES` after a click if the view wants keyboard input (it should then implement `UIKeyInput`)
 - `dm_appWillClose`: the window is about to close
 
-There is no real touch input on the external display, so use the click callback instead of `UIButton` targets and gesture recognizers.
+Regular `UIButton`, `UISwitch`, `UISegmentedControl`, `UITextField` and `UITextView` work (the host turns a click into their normal events); gesture recognizers do not. See [DEVELOPING.md](DEVELOPING.md) for the full guide.
 
 ### Building
 
@@ -61,8 +62,9 @@ Hello.dmapp/
 
 Где ищутся пакеты (при совпадении id побеждает первый):
 
-1. `/var/mobile/DesktopMode/Apps/`
-2. `/Library/DesktopMode/Apps/`
+1. `/var/mobile/Library/DesktopMode/Apps/` (Store installs here)
+2. `/var/mobile/DesktopMode/Apps/` (old location, still read)
+3. `/Library/DesktopMode/Apps/`
 
 Список перечитывается при запуске и по кнопке перезагрузки ресурсов в Settings.
 
@@ -88,7 +90,7 @@ Hello.dmapp/
 - `dm_wantsKeyInput` (тот же протокол): верните `YES` после клика, если вью хочет ввод с клавиатуры (тогда оно должно реализовать `UIKeyInput`)
 - `dm_appWillClose`: окно сейчас закроется
 
-Настоящих касаний на внешнем экране нет, поэтому вместо целей `UIButton` и распознавателей жестов используйте обратный вызов клика.
+Обычные `UIButton`, `UISwitch`, `UISegmentedControl`, `UITextField` и `UITextView` работают (хост превращает клик в их обычные события), распознаватели жестов нет. Полное руководство в [DEVELOPING.md](DEVELOPING.md).
 
 ### Сборка
 

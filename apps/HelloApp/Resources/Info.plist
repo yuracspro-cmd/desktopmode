@@ -11,19 +11,23 @@
     <key>CFBundlePackageType</key>
     <string>BNDL</string>
     <key>CFBundleVersion</key>
-    <string>0.1.0</string>
+    <string>0.2.0</string>
     <key>NSPrincipalClass</key>
     <string>HelloAppView</string>
     <key>DMAppId</key>
     <string>hello</string>
     <key>DMAppVersion</key>
-    <string>0.1.0</string>
+    <string>0.2.0</string>
     <key>DMAppSummary</key>
     <string>Example app: counts clicks inside its window</string>
     <key>DMAppAuthor</key>
     <string>DesktopMode</string>
     <key>DMRequires</key>
     <string>0.6.0</string>
+    <key>DMAppCategory</key>
+    <string>Examples</string>
+    <key>DMFeatured</key>
+    <true/>
     <key>DMAppName</key>
     <string>Hello</string>
     <key>DMDefaultWidth</key>

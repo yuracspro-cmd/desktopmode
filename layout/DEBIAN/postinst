@@ -1,0 +1,10 @@
+#!/bin/sh
+# Каталоги данных DesktopMode: настройки, свои картинки, установленные приложения.
+# Они лежат вне пакета, поэтому обновление твика их не стирает. Здесь только создаём их и отдаём пользователю mobile,
+# чтобы SpringBoard мог туда писать (раньше папка могла остаться принадлежащей root после копирования по scp).
+for d in /var/mobile/Library/DesktopMode /var/mobile/Library/DesktopMode/Apps /var/mobile/DesktopMode; do
+    mkdir -p "$d" 2>/dev/null
+    chown -R mobile:mobile "$d" 2>/dev/null
+    chmod -R u+rwX "$d" 2>/dev/null
+done
+exit 0

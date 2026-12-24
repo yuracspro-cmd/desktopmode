@@ -4,9 +4,22 @@
 set -e
 cd "$HOME/DesktopMode052/DesktopMode"
 VER=$(grep '^Version:' control | awk '{print $2}')
+
 git add .
-git commit -m "v$VER" || echo "Нечего коммитить"
+if git diff --cached --quiet; then
+    echo "Новых изменений нет, коммитить нечего"
+else
+    git commit -m "v$VER"
+fi
+
+# если на сайте GitHub что-то правилось, подтягиваем это перед отправкой
+git pull --rebase
 git push
-git tag "v$VER"
-git push origin "v$VER"
-echo "Выпущена v$VER: сборка пойдёт в Actions"
+
+if git rev-parse "v$VER" >/dev/null 2>&1; then
+    echo "Тег v$VER уже есть. Поднимите версию в control, чтобы выпустить новую."
+else
+    git tag "v$VER"
+    git push origin "v$VER"
+    echo "Выпущена v$VER: сборка пойдёт в Actions"
+fi

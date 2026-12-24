@@ -1,13 +1,14 @@
 #import "DMAppRegistry.h"
 #import "DMLog.h"
+#import "DMUtil.h"
 
 @implementation DMAppInfo
 @end
 
-NSString *DMUserAppsDirectory(void) { return @"/var/mobile/DesktopMode/Apps"; }
+NSString *DMUserAppsDirectory(void) { return [DMDataDirectory() stringByAppendingPathComponent:@"Apps"]; }
 
 static NSArray<NSString *> *DMAppDirs(void) {
-    return @[ DMUserAppsDirectory(), @"/Library/DesktopMode/Apps" ];
+    return @[ DMUserAppsDirectory(), @"/var/mobile/DesktopMode/Apps", @"/Library/DesktopMode/Apps" ];
 }
 
 // Иконка по умолчанию для пакета без icon.png: цветная плашка с первой буквой названия

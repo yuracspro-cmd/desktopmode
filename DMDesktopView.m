@@ -5,6 +5,7 @@
 #import "DMApps.h"
 #import "DMAppRegistry.h"
 #import "DMStore.h"
+#import "DMTheme.h"
 #import "DMLog.h"
 #import "DMSettings.h"
 #import <QuartzCore/QuartzCore.h>
@@ -94,6 +95,8 @@ static CGFloat kDockH = 88.0;
     [self buildMenuBar];
     [self registerBuiltinApps];
     [[DMAppRegistry shared] reload];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(themeChanged)
+                                                 name:DMThemeDidChangeNotification object:nil];
     [self buildDock];
 
     UIImage *cur = DMMakeCursorImage(1.3);
@@ -323,6 +326,8 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
         if (DMPerfMode() == 0) [self resetDockTransforms];
     } else if ([key isEqualToString:@"reload"]) {
         [self reloadAssets];
+    } else if ([key isEqualToString:@"darkTheme"]) {
+        [[NSNotificationCenter defaultCenter] postNotificationName:DMThemeDidChangeNotification object:nil];
     }
     [[NSNotificationCenter defaultCenter] postNotificationName:@"DMSettingChanged" object:nil userInfo:@{ @"key": key }];
 }
@@ -443,6 +448,18 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     return -1;
 }
 
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+// Смена темы: перекрашиваем содержимое встроенных окон (Store и сторонние приложения красят себя сами)
+- (void)themeChanged {
+    for (DMWindowView *w in _windows) {
+        DMAppInfo *a = [[DMAppRegistry shared] appForId:w.appId];
+        if (a.builtin && ![a.appId isEqualToString:@"store"]) DMThemeApplyToView(w.contentView);
+    }
+}
+
 - (void)appsDidChange {
     [[DMAppRegistry shared] reload];
     [[DMAppRegistry shared] clearIconCache];
@@ -474,7 +491,7 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     add(@"notes", @"Notes", DMIconNotes, CGSizeMake(520, 360), ^UIView *(CGSize cs, DMDesktopView *d) {
         return [[DMNotesContent alloc] initWithFrame:CGRectMake(0, 0, cs.width, cs.height)];
     });
-    add(@"store", @"Store", DMIconStore, CGSizeMake(720, 480), ^UIView *(CGSize cs, DMDesktopView *d) {
+    add(@"store", @"Store", DMIconStore, CGSizeMake(860, 560), ^UIView *(CGSize cs, DMDesktopView *d) {
         DMStoreContent *st = [[DMStoreContent alloc] initWithFrame:CGRectMake(0, 0, cs.width, cs.height)];
         st.desktop = d;
         return st;
@@ -510,6 +527,7 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     NSString *title = app.name;
     UIView *content = [[DMAppRegistry shared] makeContentForApp:app size:cs desktop:self];
     if (!content) return;
+    if (app.builtin && ![app.appId isEqualToString:@"store"]) DMThemeApplyToView(content);
 
     CGFloat step = (CGFloat)(_cascade % 5) * 34.0;
     _cascade++;

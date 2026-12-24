@@ -5,6 +5,6 @@
 
 // Store: каталог приложений .dmapp с сайта проекта (GitHub Pages).
 // Адрес каталога можно поменять ключом "storeURL" в /var/mobile/DesktopMode/settings.plist.
-@interface DMStoreContent : UIView <UITableViewDataSource, DMPointerTarget>
+@interface DMStoreContent : UIView <DMPointerTarget>
 @property (nonatomic, weak) DMDesktopView *desktop;
 @end

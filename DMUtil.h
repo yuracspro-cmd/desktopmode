@@ -5,6 +5,9 @@ extern "C" {
 #endif
 
 BOOL DMIsPad(void);
+// Каталог данных: /var/mobile/Library/DesktopMode (настройки, свои картинки, пакеты приложений).
+// Лежит вне пакета, поэтому обновление твика ничего здесь не стирает.
+NSString *DMDataDirectory(void);
 // Установленная версия DesktopMode (из базы dpkg), например "0.7.0-1"; "unknown", если не найдена
 NSString *DMTweakVersion(void);
 // Сравнение версий вида 1.2.3 (хвост после '-' и '+' игнорируется): -1, 0 или 1
