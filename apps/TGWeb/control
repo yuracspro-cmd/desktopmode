@@ -1,9 +1,0 @@
-Package: local.desktopmode.tgweb
-Name: TG Web (unofficial)
-Version: 0.1.0
-Architecture: iphoneos-arm
-Description: Window for a self-hosted TG Web server
-Author: yuracspro
-Maintainer: yuracspro
-Section: Utilities
-Depends: ai.local.desktopmode
