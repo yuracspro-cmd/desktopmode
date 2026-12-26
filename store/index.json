@@ -1,22 +1,24 @@
 {
   "version": 1,
-  "generated": "2026-12-23T22:14:43Z",
+  "generated": "2026-12-26T19:44:22Z",
   "apps": [
     {
       "id": "hello",
       "name": "Hello",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "summary": "Example app: counts clicks inside its window",
       "author": "DesktopMode",
+      "category": "Examples",
+      "featured": true,
       "base": "apps/hello/",
       "files": [
         {
           "path": "HelloApp",
-          "sha256": "4bd3d78856d380b5f8cce5aac0443514c3902a855888cf32149e289c8e53057b"
+          "sha256": "1f6528d5cfe46820a53e2b3af4e0e1109c4685beda6e0fd17e6bf95644248f49"
         },
         {
           "path": "Info.plist",
-          "sha256": "8adb756eae7d686cd304d5b7e7965e1d943a9187078b15e596aeb11c7d28e820"
+          "sha256": "681a1bcb7e539d30bb5c79195caad6b93d57b624ab0e24541b7a012954bd1ab0"
         }
       ],
       "requires": "0.6.0"
