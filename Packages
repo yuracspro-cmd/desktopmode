@@ -1,14 +1,14 @@
 Package: ai.local.desktopmode
-Version: 0.8.0
+Version: 0.8.1
 Architecture: iphoneos-arm
 Maintainer: you
 Installed-Size: 292
 Depends: mobilesubstrate
-Filename: ./ai.local.desktopmode_0.8.0_iphoneos-arm.deb
-Size: 103158
-MD5sum: 26b3435c052a71b7770afd343199ff9f
-SHA1: b1e8614a46031481d4d3b51c5be39ab5b21f2b4f
-SHA256: db635366b25480d37beeac9b663a7ebc2b18f33dac47f6dd6ed1be67ce92a860
+Filename: ./ai.local.desktopmode_0.8.1_iphoneos-arm.deb
+Size: 107480
+MD5sum: c1e40efcd9d7593a4cfe9ba710f4d9eb
+SHA1: df7178d764da60c43a50da0b8897275ee662c882
+SHA256: 9e1ac33037c5977a581946c87255494a958d3935c60f4cc4f7fe0303b52dfaee
 Section: Tweaks
 Description: Desktop mode on an external display
 Author: you
