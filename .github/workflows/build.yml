@@ -1,5 +1,4 @@
 # Сборка .deb по тегу vX.Y.Z и публикация в Releases.
-# ВНИМАНИЕ: workflow не проверялся, возможно, придётся подправить шаги Theos/SDK.
 name: build
 on:
   push:
@@ -24,8 +23,14 @@ jobs:
       - name: Install Theos
         run: |
           export THEOS="$HOME/theos"
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
-          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos -o /tmp/install-theos
+          bash /tmp/install-theos </dev/null
+          if [ ! -f "$THEOS/makefiles/common.mk" ]; then
+              echo "::error::Theos was not installed (no $THEOS/makefiles/common.mk)"
+              ls -la "$HOME"
+              exit 1
+          fi
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
       - name: Get iOS 10.3 SDK
         run: |
