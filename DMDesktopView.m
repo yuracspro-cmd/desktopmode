@@ -121,6 +121,7 @@ static CGFloat kDockH = 88.0;
 
 - (void)dealloc {
     [_clockTimer invalidate];
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (void)buildWallpaper {
@@ -446,10 +447,6 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
         if (CGRectContainsPoint([_launchCells[i] CGRectValue], p)) return (NSInteger)i;
     }
     return -1;
-}
-
-- (void)dealloc {
-    [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 // Смена темы: перекрашиваем содержимое встроенных окон (Store и сторонние приложения красят себя сами)
