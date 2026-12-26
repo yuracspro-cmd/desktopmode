@@ -206,6 +206,41 @@ UIImage *DMMakeCursorImage(CGFloat k) {
     return img;
 }
 
+UIImage *DMMakeResizeCursorImage(NSInteger kind, CGFloat k) {
+    CGFloat S = ceil(34 * k);
+    CGFloat L = 22 * k;           // длина двойной стрелки
+    CGFloat head = 7.5 * k, hw = 6.5 * k, sw = 2.2 * k;
+    CGFloat angles[] = { 0, M_PI_2, M_PI_4, -M_PI_4 };
+    CGFloat ang = angles[(kind < 0 || kind > 3) ? 0 : kind];
+
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(S, S), NO, 0);
+    CGContextRef c = UIGraphicsGetCurrentContext();
+    CGContextTranslateCTM(c, S / 2, S / 2);
+    CGContextRotateCTM(c, ang);
+
+    UIBezierPath *p = [UIBezierPath bezierPath];
+    CGPoint pts[] = {
+        { -L / 2, 0 }, { -L / 2 + head, -hw }, { -L / 2 + head, -sw },
+        { L / 2 - head, -sw }, { L / 2 - head, -hw }, { L / 2, 0 },
+        { L / 2 - head, hw }, { L / 2 - head, sw },
+        { -L / 2 + head, sw }, { -L / 2 + head, hw }
+    };
+    for (int i = 0; i < 10; i++) {
+        if (i == 0) [p moveToPoint:pts[i]]; else [p addLineToPoint:pts[i]];
+    }
+    [p closePath];
+    p.lineJoinStyle = kCGLineJoinRound;
+    [[UIColor whiteColor] setStroke];
+    p.lineWidth = 2.6 * k;
+    [p stroke];
+    [[UIColor blackColor] setFill];
+    [p fill];
+
+    UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return img;
+}
+
 UIImage *DMMakeWallpaper(CGSize size) {
     UIGraphicsBeginImageContextWithOptions(size, YES, 1.0);
     CGContextRef c = UIGraphicsGetCurrentContext();

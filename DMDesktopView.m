@@ -29,6 +29,10 @@ static CGFloat kDockH = 88.0;
 @property (nonatomic, strong) UILabel *appNameLabel;
 @property (nonatomic, strong) NSArray<UILabel *> *menuLabels;
 @property (nonatomic, strong) UILabel *clockLabel;
+@property (nonatomic, strong) UIView *snapPreview;
+@property (nonatomic, strong) UIImage *arrowImage;
+@property (nonatomic, strong) NSArray<UIImage *> *resizeCursors;
+@property (nonatomic, assign) NSInteger cursorKind;   // -1 стрелка, 0..3 курсоры изменения размера
 @property (nonatomic, strong) UILabel *batteryLabel;
 @property (nonatomic, strong) UIView *ctxMenu;
 @property (nonatomic, strong) UIView *ctxHighlight;
@@ -105,6 +109,8 @@ static CGFloat kDockH = 88.0;
     [self addSubview:_cursorView];
     _cursor = CGPointMake(frame.size.width * 0.5, frame.size.height * 0.5);
     _cursorView.frame = CGRectMake(_cursor.x, _cursor.y, cur.size.width, cur.size.height);
+    _arrowImage = cur;
+    _cursorKind = -1;
 
     _clockFormatter = [[NSDateFormatter alloc] init];
     _clockFormatter.dateFormat = [[DMSettings shared] intForKey:@"clock12" default:0] ? @"EEE d MMM   h:mm a" : @"EEE d MMM   HH:mm";
@@ -345,8 +351,11 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     [self refreshDock];
     [self updateLogo];
     UIImage *cur = DMMakeCursorImage(1.3);
+    _arrowImage = cur;
+    _resizeCursors = nil;
+    _cursorKind = -1;
     _cursorView.image = cur;
-    _cursorView.frame = CGRectMake(_cursor.x, _cursor.y, cur.size.width, cur.size.height);
+    [self positionCursorView];
     if (_launchOpen) { [self closeLaunchpadAnimated:NO]; }
     DMLog(@"assets reloaded");
 }
@@ -607,6 +616,7 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
 
 - (void)updateHover {
     [self updateCtxHighlight];
+    [self updateCursorShape];
     if (!_magnify || DMPerfMode() == 0) return;
     CGPoint lp = [_dock convertPoint:_cursor fromView:self];
     BOOL near = (lp.y > -30 && lp.y < kDockH + 10 && lp.x > -30 && lp.x < _dock.bounds.size.width + 30);
@@ -644,9 +654,7 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     CGFloat dx = _cursor.x - old.x;
     CGFloat dy = _cursor.y - old.y;
 
-    CGRect cf = _cursorView.frame;
-    cf.origin = _cursor;
-    _cursorView.frame = cf;
+    [self positionCursorView];
 
     if (_isDown && _downWindow) {
         if (_dragMode == DMDragMove) {
@@ -658,6 +666,7 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
             f.origin.x = MAX(f.origin.x, 80 - f.size.width);
             f.origin.x = MIN(f.origin.x, sz.width - 80);
             _downWindow.frame = f;
+            [self updateSnapPreview];
         } else if (_dragMode == DMDragResize) {
             [self resizeWindow:_downWindow edges:_resizeEdges dx:dx dy:dy];
         }
@@ -750,7 +759,7 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
         for (UILabel *l in _menuLabels) {
             if ([l.text isEqualToString:@"Window"] &&
                 _cursor.x >= l.frame.origin.x - 8 && _cursor.x <= CGRectGetMaxX(l.frame) + 8) {
-                [self sendFocusedWindowToPartner];
+                [self showWindowMenuAtX:l.frame.origin.x - 8];
             }
         }
         return;
@@ -854,28 +863,150 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
 
 #pragma mark - Snap
 
-// Прилипание окна: к левому/правому краю — половина экрана, к верхнему — на весь экран
-- (void)snapWindow:(DMWindowView *)w {
-    static const CGFloat kSnap = 6.0;
+// Область рабочего стола для раскладки окон
+- (CGRect)tileArea {
     CGSize sz = self.bounds.size;
     CGFloat top = kMenuH + 6;
-    CGFloat h = sz.height - top - (kDockH + 24);
-    CGRect target;
+    return CGRectMake(8, top, sz.width - 16, sz.height - top - (kDockH + 24));
+}
 
-    if (_cursor.y <= kMenuH + kSnap) {
-        if (!w.zoomed) [self toggleZoom:w];
-        return;
-    } else if (_cursor.x <= kSnap) {
-        target = CGRectMake(8, top, sz.width / 2 - 12, h);
-    } else if (_cursor.x >= sz.width - kSnap) {
-        target = CGRectMake(sz.width / 2 + 4, top, sz.width / 2 - 12, h);
-    } else {
-        return;
+// Куда прилипнет окно, если сейчас отпустить кнопку у текущей позиции курсора:
+// углы экрана: четверть; левый/правый край: половина; верхний край: весь экран. CGRectZero, если не у края.
+- (CGRect)snapRectForCursor:(BOOL *)maximize {
+    *maximize = NO;
+    CGSize sz = self.bounds.size;
+    static const CGFloat kEdge = 10.0, kCorner = 130.0;
+    CGRect area = [self tileArea];
+    CGFloat halfW = (area.size.width - 8) / 2, halfH = (area.size.height - 8) / 2;
+    CGFloat lx = area.origin.x, rx = area.origin.x + halfW + 8;
+    CGFloat ty = area.origin.y, by = area.origin.y + halfH + 8;
+
+    BOOL L = _cursor.x <= kEdge, R = _cursor.x >= sz.width - 1 - kEdge;
+    BOOL T = _cursor.y <= kMenuH + kEdge, B = _cursor.y >= sz.height - 1 - kEdge;
+    BOOL nearTop = _cursor.y <= kMenuH + kCorner, nearBottom = _cursor.y >= sz.height - kCorner;
+    BOOL nearLeft = _cursor.x <= kCorner, nearRight = _cursor.x >= sz.width - kCorner;
+
+    if ((L && nearTop) || (T && nearLeft))     return CGRectMake(lx, ty, halfW, halfH);
+    if ((R && nearTop) || (T && nearRight))    return CGRectMake(rx, ty, halfW, halfH);
+    if ((L && nearBottom) || (B && nearLeft))  return CGRectMake(lx, by, halfW, halfH);
+    if ((R && nearBottom) || (B && nearRight)) return CGRectMake(rx, by, halfW, halfH);
+    if (L) return CGRectMake(lx, ty, halfW, area.size.height);
+    if (R) return CGRectMake(rx, ty, halfW, area.size.height);
+    if (T) { *maximize = YES; return area; }
+    return CGRectZero;
+}
+
+- (void)hideSnapPreview {
+    _snapPreview.hidden = YES;
+}
+
+// Полупрозрачная подсказка, куда прилипнет окно
+- (void)updateSnapPreview {
+    BOOL mx = NO;
+    CGRect r = (_isDown && _downWindow && _dragMode == DMDragMove) ? [self snapRectForCursor:&mx] : CGRectZero;
+    if (CGRectIsEmpty(r)) { [self hideSnapPreview]; return; }
+
+    UIColor *accent = DMThemeColor(DMThemeAccent);
+    if (!_snapPreview) {
+        _snapPreview = [[UIView alloc] initWithFrame:r];
+        _snapPreview.userInteractionEnabled = NO;
+        _snapPreview.layer.cornerRadius = 12;
+        _snapPreview.layer.borderWidth = 2;
+        if (_cursorView) [self insertSubview:_snapPreview belowSubview:_cursorView];
+        else [self addSubview:_snapPreview];
+        _snapPreview.hidden = YES;
     }
+    _snapPreview.backgroundColor = [accent colorWithAlphaComponent:0.20];
+    _snapPreview.layer.borderColor = [accent colorWithAlphaComponent:0.75].CGColor;
+    if (_snapPreview.hidden) {
+        _snapPreview.frame = r;
+        _snapPreview.hidden = NO;
+    } else if (!CGRectEqualToRect(_snapPreview.frame, r)) {
+        [UIView animateWithDuration:0.12 animations:^{ _snapPreview.frame = r; }];
+    }
+}
+
+// Поставить окно в область (с анимацией)
+- (void)tileWindow:(DMWindowView *)w toRect:(CGRect)r {
+    if (!w || CGRectIsEmpty(r)) return;
+    w.hidden = NO;
     w.zoomed = NO;
-    [UIView animateWithDuration:DMAnimDuration(0.20) animations:^{
-        w.frame = target;
-    }];
+    [UIView animateWithDuration:DMAnimDuration(0.20) animations:^{ w.frame = r; }];
+}
+
+// Прилипание окна при отпускании: четверть, половина или весь экран
+- (void)snapWindow:(DMWindowView *)w {
+    BOOL mx = NO;
+    CGRect r = [self snapRectForCursor:&mx];
+    [self hideSnapPreview];
+    if (CGRectIsEmpty(r)) return;
+    if (mx) { if (!w.zoomed) [self toggleZoom:w]; return; }
+    [self tileWindow:w toRect:r];
+}
+
+// Разложить все открытые окна по сетке: 1 на весь экран, 2 рядом, дальше столбцы и строки
+- (void)tileAllWindows {
+    NSMutableArray<DMWindowView *> *vis = [NSMutableArray array];
+    for (DMWindowView *w in _windows) if (!w.hidden) [vis addObject:w];
+    NSUInteger n = vis.count;
+    if (n == 0) return;
+    CGRect area = [self tileArea];
+    NSUInteger cols = (NSUInteger)ceil(sqrt((double)n));
+    if (n == 2) cols = 2;
+    NSUInteger rows = (n + cols - 1) / cols;
+    CGFloat gap = 8;
+    CGFloat cw = (area.size.width - gap * (cols - 1)) / cols;
+    CGFloat ch = (area.size.height - gap * (rows - 1)) / rows;
+    for (NSUInteger i = 0; i < n; i++) {
+        NSUInteger row = i / cols, col = i % cols;
+        NSUInteger inRow = (row == rows - 1) ? (n - row * cols) : cols;   // в последней строке окон может быть меньше
+        CGFloat w = (inRow == cols) ? cw : (area.size.width - gap * (inRow - 1)) / inRow;
+        CGFloat x = area.origin.x + col * (w + gap);
+        CGFloat y = area.origin.y + row * (ch + gap);
+        [self tileWindow:vis[i] toRect:CGRectMake(x, y, w, ch)];
+    }
+}
+
+// Курсор: стрелка или курсор изменения размера, когда он над краем или углом окна
+- (void)positionCursorView {
+    CGSize s = _cursorView.image.size;
+    CGPoint o = _cursor;
+    if (_cursorKind >= 0) { o.x -= s.width / 2; o.y -= s.height / 2; }
+    _cursorView.frame = CGRectMake(o.x, o.y, s.width, s.height);
+}
+
+- (NSInteger)cursorKindForEdges:(DMResizeEdge)e {
+    BOOL l = e & DMEdgeLeft, r = e & DMEdgeRight, t = e & DMEdgeTop, b = e & DMEdgeBottom;
+    if ((l || r) && (t || b)) return ((l && t) || (r && b)) ? 2 : 3;
+    if (l || r) return 0;
+    if (t || b) return 1;
+    return -1;
+}
+
+- (void)updateCursorShape {
+    NSInteger kind = -1;
+    if (_isDown && _dragMode == DMDragResize) {
+        kind = [self cursorKindForEdges:_resizeEdges];
+    } else if (!_isDown && !_ctxMenu && !_launchOpen && _cursor.y >= kMenuH) {
+        DMWindowView *w = [self windowAtPoint:_cursor];
+        if (w && !w.zoomed) {
+            CGPoint lp = [w convertPoint:_cursor fromView:self];
+            if ([w zoneAtPoint:lp] == DMZoneResize) kind = [self cursorKindForEdges:[w resizeEdgesAtPoint:lp]];
+        }
+    }
+    if (kind == _cursorKind) return;
+    _cursorKind = kind;
+    if (kind >= 0) {
+        if (!_resizeCursors) {
+            NSMutableArray *a = [NSMutableArray array];
+            for (NSInteger i = 0; i < 4; i++) [a addObject:DMMakeResizeCursorImage(i, 1.3)];
+            _resizeCursors = a;
+        }
+        _cursorView.image = _resizeCursors[(NSUInteger)kind];
+    } else {
+        _cursorView.image = _arrowImage;
+    }
+    [self positionCursorView];
 }
 
 #pragma mark - Context menu (правая кнопка)
@@ -890,11 +1021,42 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
 }
 
 - (void)showContextMenuWithTitles:(NSArray<NSString *> *)titles actions:(NSArray *)actions {
+    [self showContextMenuWithTitles:titles actions:actions atPoint:_cursor];
+}
+
+// Меню окна из строки меню («Window»): раскладка окон
+- (void)showWindowMenuAtX:(CGFloat)x {
+    [self dismissContextMenu];
+    NSMutableArray *titles = [NSMutableArray array];
+    NSMutableArray *actions = [NSMutableArray array];
+    __weak DMDesktopView *ws = self;
+    __weak DMWindowView *fw = (_focusedWindow && !_focusedWindow.hidden) ? _focusedWindow : nil;
+    CGRect area = [self tileArea];
+    CGFloat halfW = (area.size.width - 8) / 2;
+
+    if (fw) {
+        [titles addObject:@"Left Half"];
+        [actions addObject:[^{ [ws tileWindow:fw toRect:CGRectMake(area.origin.x, area.origin.y, halfW, area.size.height)]; } copy]];
+        [titles addObject:@"Right Half"];
+        [actions addObject:[^{ [ws tileWindow:fw toRect:CGRectMake(area.origin.x + halfW + 8, area.origin.y, halfW, area.size.height)]; } copy]];
+        [titles addObject:@"Fill Screen"];
+        [actions addObject:[^{ if (fw && !fw.zoomed) [ws toggleZoom:fw]; } copy]];
+    }
+    [titles addObject:@"Tile All Windows"];
+    [actions addObject:[^{ [ws tileAllWindows]; } copy]];
+    if (_partner && fw) {
+        [titles addObject:@"Move to Other Screen"];
+        [actions addObject:[^{ [ws sendFocusedWindowToPartner]; } copy]];
+    }
+    [self showContextMenuWithTitles:titles actions:actions atPoint:CGPointMake(MAX(x, 4), kMenuH)];
+}
+
+- (void)showContextMenuWithTitles:(NSArray<NSString *> *)titles actions:(NSArray *)actions atPoint:(CGPoint)at {
     const CGFloat rowH = 34, menuW = 190, pad = 6;
     CGSize sz = self.bounds.size;
     CGFloat menuH = pad * 2 + rowH * titles.count;
-    CGFloat x = MIN(_cursor.x, sz.width - menuW - 4);
-    CGFloat y = MIN(_cursor.y, sz.height - menuH - 4);
+    CGFloat x = MIN(at.x, sz.width - menuW - 4);
+    CGFloat y = MIN(at.y, sz.height - menuH - 4);
 
     UIView *m = [[UIView alloc] initWithFrame:CGRectMake(x, y, menuW, menuH)];
     m.backgroundColor = [UIColor colorWithWhite:0.14 alpha:0.94];
@@ -983,9 +1145,17 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
         [actions addObject:[^{ [ws minimizeWindow:w]; } copy]];
         [titles addObject:(w.zoomed ? @"Restore" : @"Zoom")];
         [actions addObject:[^{ [ws toggleZoom:w]; } copy]];
+        CGRect area = [self tileArea];
+        CGFloat halfW = (area.size.width - 8) / 2;
+        [titles addObject:@"Left Half"];
+        [actions addObject:[^{ [ws tileWindow:w toRect:CGRectMake(area.origin.x, area.origin.y, halfW, area.size.height)]; } copy]];
+        [titles addObject:@"Right Half"];
+        [actions addObject:[^{ [ws tileWindow:w toRect:CGRectMake(area.origin.x + halfW + 8, area.origin.y, halfW, area.size.height)]; } copy]];
     } else {
         [titles addObject:@"Launchpad"];
         [actions addObject:[^{ [ws openLaunchpad]; } copy]];
+        [titles addObject:@"Tile Windows"];
+        [actions addObject:[^{ [ws tileAllWindows]; } copy]];
         [titles addObject:@"Settings"];
         [actions addObject:[^{ [ws openApp:@"settings"]; } copy]];
     }

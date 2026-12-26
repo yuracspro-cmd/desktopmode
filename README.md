@@ -19,7 +19,7 @@ A jailbreak and a 32-bit (`armv7`) device are required. Other devices have not b
 
 ## Features
 
-- Desktop with draggable, resizable windows, snapping to screen edges, a dock, Launchpad and context menus
+- Desktop with draggable windows that resize from any edge or corner (the cursor shows it), snapping to halves and quarters with a preview, one-click tiling of all windows (Window menu), a dock, Launchpad and context menus
 - Phone as a touchpad and an on-screen keyboard (EN, RU); Bluetooth keyboards work too
 - Built-in apps: Files, Notes, Browser, Settings
 - Store with installable `.dmapp` apps; you can [write your own](docs/DEVELOPING.md)
@@ -74,7 +74,7 @@ The tweak modifies SpringBoard and is intended only for jailbroken devices. Use 
 
 ## Возможности
 
-- Рабочий стол с окнами (перемещение, изменение размера, прилипание к краям), док, Launchpad, контекстные меню
+- Рабочий стол с окнами: перемещение, изменение размера за любой край и угол (курсор подсказывает), прилипание к половинам и четвертям экрана с подсказкой, раскладка всех окон одним кликом (меню Window), док, Launchpad, контекстные меню
 - Телефон как тачпад и экранная клавиатура (EN, RU); Bluetooth-клавиатуры тоже работают
 - Встроенные приложения: Files, Notes, Browser, Settings
 - Store с устанавливаемыми приложениями `.dmapp`; можно [написать своё](docs/DEVELOPING.md)

@@ -16,6 +16,9 @@ extern "C" {
 // Все картинки рисуются кодом: оригинальные, не копии чужих иконок и обоев.
 UIImage *DMMakeAppIcon(DMIconKind kind, CGFloat size);
 UIImage *DMMakeCursorImage(CGFloat scale);
+// Курсор изменения размера окна, точка нажатия в центре картинки.
+// kind: 0 влево-вправо, 1 вверх-вниз, 2 диагональ \ (левый верхний и правый нижний угол), 3 диагональ / (правый верхний и левый нижний)
+UIImage *DMMakeResizeCursorImage(NSInteger kind, CGFloat scale);
 UIImage *DMMakeWallpaper(CGSize size);
 UIImage *DMMakeRowGlyph(BOOL folder, CGFloat size);
 
