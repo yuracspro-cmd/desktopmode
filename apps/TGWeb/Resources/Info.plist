@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.desktopmode.tgweb</string>
+<key>CFBundleExecutable</key><string>TGWeb</string>
+<key>DMAppId</key><string>tgweb</string>
+<key>DMAppName</key><string>TG Web</string>
+<key>NSPrincipalClass</key><string>TGWebView</string>
+<key>DMDefaultWidth</key><integer>420</integer>
+<key>DMDefaultHeight</key><integer>520</integer>
+<key>DMAppVersion</key><string>0.1.0</string>
+<key>DMAppSummary</key><string>Unofficial client for your own TG Web server</string>
+<key>DMAppAuthor</key><string>yuracspro</string>
+<key>DMInDock</key><true/>
+</dict></plist>
