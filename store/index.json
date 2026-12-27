@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated": "2026-12-26T21:03:35Z",
+  "generated": "2026-12-27T10:47:58Z",
   "apps": [
     {
       "id": "hello",
@@ -22,26 +22,6 @@
         }
       ],
       "requires": "0.6.0"
-    },
-    {
-      "id": "tgweb",
-      "name": "TG Web",
-      "version": "0.1.0",
-      "summary": "Unofficial client for your own TG Web server",
-      "author": "yuracspro",
-      "category": "Apps",
-      "featured": false,
-      "base": "apps/tgweb/",
-      "files": [
-        {
-          "path": "Info.plist",
-          "sha256": "8c104d9bf827ce51e05c8f3a0e6d0e9b8e6d30da4a62c3e9562c448a9fafd9ad"
-        },
-        {
-          "path": "TGWeb",
-          "sha256": "22b683d8fd03acfc149439352cdf8bbc8274e5a5fa01c1b49af8ec0a38585dd3"
-        }
-      ]
     }
   ]
 }
