@@ -48,7 +48,8 @@ The external display has no touch screen. The host converts the **cursor** (touc
   - `UIButton`, `UISwitch`, `UISegmentedControl` and other `UIControl`s receive their normal actions (`UIControlEventTouchUpInside`, value changes), so regular target-action code works.
 - **Keyboard.** Text fields get typed text from the on-screen keyboard or a Bluetooth keyboard. A custom view can receive text too: adopt `UIKeyInput` and implement `- (BOOL)dm_wantsKeyInput` returning `YES` after a click. If you also implement `- (void)pressEnter`, the Return key calls it.
 - **Scrolling.** Two-finger scrolling moves the deepest `UIScrollView` (`UITableView` included) under the cursor.
-- **Not available:** gesture recognizers, hover, secondary click inside apps, multi-touch.
+- **Secondary click** (two-finger tap) over a text field opens the host's text menu (Cut, Copy, Paste, Select All). Apps cannot add their own menu items yet.
+- **Not available:** gesture recognizers, hover, multi-touch.
 
 Declare the protocols you need by writing the methods; there is nothing to import.
 
@@ -164,7 +165,8 @@ Minimal skeleton:
   - `UIButton`, `UISwitch`, `UISegmentedControl` и прочие `UIControl` получают обычные действия (`UIControlEventTouchUpInside`, смену значения), поэтому обычный код target-action работает.
 - **Клавиатура.** Поля ввода получают текст с экранной или Bluetooth-клавиатуры. Свой вью тоже может принимать текст: реализуйте `UIKeyInput` и метод `- (BOOL)dm_wantsKeyInput`, возвращающий `YES` после клика. Если есть `- (void)pressEnter`, клавиша Return вызывает его.
 - **Прокрутка.** Прокрутка двумя пальцами двигает самый глубокий `UIScrollView` (включая `UITableView`) под курсором.
-- **Недоступно:** распознаватели жестов, наведение, правая кнопка внутри приложений, мультитач.
+- **Правая кнопка** (касание двумя пальцами) над полем ввода открывает меню текста хоста (Cut, Copy, Paste, Select All). Свои пункты меню приложения пока добавлять не могут.
+- **Недоступно:** распознаватели жестов, наведение, мультитач.
 
 Протоколы объявлять не нужно: достаточно написать методы.
 

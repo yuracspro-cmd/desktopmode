@@ -333,6 +333,8 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
         if (DMPerfMode() == 0) [self resetDockTransforms];
     } else if ([key isEqualToString:@"reload"]) {
         [self reloadAssets];
+    } else if ([key isEqualToString:@"tiling"]) {
+        [self retileIfNeeded];
     } else if ([key isEqualToString:@"darkTheme"]) {
         [[NSNotificationCenter defaultCenter] postNotificationName:DMThemeDidChangeNotification object:nil];
     }
@@ -463,6 +465,7 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     for (DMWindowView *w in _windows) {
         DMAppInfo *a = [[DMAppRegistry shared] appForId:w.appId];
         if (a.builtin && ![a.appId isEqualToString:@"store"]) DMThemeApplyToView(w.contentView);
+        if ([w.contentView respondsToSelector:@selector(dm_themeDidChange)]) [(id)w.contentView performSelector:@selector(dm_themeDidChange)];
     }
 }
 
@@ -523,6 +526,7 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     if (existing) {
         existing.hidden = NO;
         [self focusWindow:existing];
+        [self retileIfNeeded];
         [self refreshDock];
         return;
     }
@@ -547,6 +551,7 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     [_windowLayer addSubview:w];
     [_windows addObject:w];
     [self focusWindow:w];
+    [self retileIfNeeded];
     [self refreshDock];
 }
 
@@ -577,6 +582,7 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     [w removeFromSuperview];
     [_windows removeObject:w];
     [self focusTopVisibleWindow];
+    [self retileIfNeeded];
     [self refreshDock];
 }
 
@@ -584,6 +590,7 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     if (_focusedInput && [(UIView *)_focusedInput isDescendantOfView:w]) [self resignInput];
     w.hidden = YES;
     [self focusTopVisibleWindow];
+    [self retileIfNeeded];
 }
 
 - (void)toggleZoom:(DMWindowView *)w {
@@ -944,17 +951,32 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
     [self tileWindow:w toRect:r];
 }
 
-// Разложить все открытые окна по сетке: 1 на весь экран, 2 рядом, дальше столбцы и строки
+// Включена ли автораскладка (Settings, Display, Window layout: Tiled)
+- (void)retileIfNeeded {
+    if ([[DMSettings shared] intForKey:@"tiling" default:0] == 1) [self tileAllWindows];
+}
+
+// Разложить все открытые окна, не перекрывая друг друга: 1 на весь экран, 2 рядом,
+// 3 одно большое слева и два справа, дальше сетка
 - (void)tileAllWindows {
     NSMutableArray<DMWindowView *> *vis = [NSMutableArray array];
     for (DMWindowView *w in _windows) if (!w.hidden) [vis addObject:w];
     NSUInteger n = vis.count;
     if (n == 0) return;
     CGRect area = [self tileArea];
+    CGFloat gap = 8;
+
+    if (n == 3) {
+        CGFloat halfW = (area.size.width - gap) / 2, halfH = (area.size.height - gap) / 2;
+        [self tileWindow:vis[0] toRect:CGRectMake(area.origin.x, area.origin.y, halfW, area.size.height)];
+        [self tileWindow:vis[1] toRect:CGRectMake(area.origin.x + halfW + gap, area.origin.y, halfW, halfH)];
+        [self tileWindow:vis[2] toRect:CGRectMake(area.origin.x + halfW + gap, area.origin.y + halfH + gap, halfW, halfH)];
+        return;
+    }
+
     NSUInteger cols = (NSUInteger)ceil(sqrt((double)n));
     if (n == 2) cols = 2;
     NSUInteger rows = (n + cols - 1) / cols;
-    CGFloat gap = 8;
     CGFloat cw = (area.size.width - gap * (cols - 1)) / cols;
     CGFloat ch = (area.size.height - gap * (rows - 1)) / rows;
     for (NSUInteger i = 0; i < n; i++) {
@@ -1007,6 +1029,87 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
         _cursorView.image = _arrowImage;
     }
     [self positionCursorView];
+}
+
+#pragma mark - Меню текста (правая кнопка в поле ввода)
+
+static NSString *DMSelectedText(UIView *v) {
+    if ([v isKindOfClass:[UITextView class]]) {
+        UITextView *tv = (UITextView *)v;
+        NSRange r = tv.selectedRange;
+        return (r.length > 0 && NSMaxRange(r) <= tv.text.length) ? [tv.text substringWithRange:r] : nil;
+    }
+    if ([v isKindOfClass:[UITextField class]]) {
+        UITextField *tf = (UITextField *)v;
+        UITextRange *r = tf.selectedTextRange;
+        return (r && !r.isEmpty) ? [tf textInRange:r] : nil;
+    }
+    return nil;
+}
+
+static void DMSelectAllText(UIView *v) {
+    if ([v isKindOfClass:[UITextView class]]) {
+        UITextView *tv = (UITextView *)v;
+        tv.selectedRange = NSMakeRange(0, tv.text.length);
+    } else if ([v isKindOfClass:[UITextField class]]) {
+        UITextField *tf = (UITextField *)v;
+        tf.selectedTextRange = [tf textRangeFromPosition:tf.beginningOfDocument toPosition:tf.endOfDocument];
+    }
+}
+
+// Поле ввода под курсором в окне (UITextField, UITextView или вью, принимающее ввод с клавиатуры)
+- (UIView<UIKeyInput> *)textInputUnderCursorInWindow:(DMWindowView *)w {
+    UIView *content = w.contentView;
+    if (!content) return nil;
+    UIView *hit = [content hitTest:[content convertPoint:_cursor fromView:self] withEvent:nil] ?: content;
+    for (UIView *v = hit; v && v != w; v = v.superview) {
+        if ([v isKindOfClass:[UITextView class]] || [v isKindOfClass:[UITextField class]]) return (UIView<UIKeyInput> *)v;
+        if ([v conformsToProtocol:@protocol(UIKeyInput)] && [v respondsToSelector:@selector(dm_wantsKeyInput)] &&
+            [(id<DMPointerTarget>)v dm_wantsKeyInput]) return (UIView<UIKeyInput> *)v;
+    }
+    return nil;
+}
+
+// Cut, Copy, Paste, Select All. Возвращает NO, если показывать нечего.
+- (BOOL)showTextMenuForInput:(UIView<UIKeyInput> *)inp {
+    if (_focusedInput != inp) [self focusInput:inp];   // уже в фокусе: выделение не сбрасываем
+
+    NSString *selected = DMSelectedText(inp);
+    NSString *clip = [UIPasteboard generalPasteboard].string;
+    NSMutableArray *titles = [NSMutableArray array];
+    NSMutableArray *actions = [NSMutableArray array];
+    __weak UIView<UIKeyInput> *wi = inp;
+
+    if (selected.length) {
+        [titles addObject:@"Cut"];
+        [actions addObject:[^{
+            UIView<UIKeyInput> *i = wi;
+            if (!i) return;
+            [UIPasteboard generalPasteboard].string = DMSelectedText(i);
+            [i deleteBackward];   // при выделении удаляет выделенное
+        } copy]];
+        [titles addObject:@"Copy"];
+        [actions addObject:[^{
+            UIView<UIKeyInput> *i = wi;
+            NSString *t = i ? DMSelectedText(i) : nil;
+            if (t.length) [UIPasteboard generalPasteboard].string = t;
+        } copy]];
+    }
+    if (clip.length) {
+        [titles addObject:@"Paste"];
+        [actions addObject:[^{
+            NSString *c = [UIPasteboard generalPasteboard].string;
+            UIView<UIKeyInput> *i = wi;
+            if (i && c.length) [i insertText:c];
+        } copy]];
+    }
+    if ([inp hasText]) {
+        [titles addObject:@"Select All"];
+        [actions addObject:[^{ UIView<UIKeyInput> *i = wi; if (i) DMSelectAllText(i); } copy]];
+    }
+    if (titles.count == 0) return NO;
+    [self showContextMenuWithTitles:titles actions:actions];
+    return YES;
 }
 
 #pragma mark - Context menu (правая кнопка)
@@ -1139,6 +1242,8 @@ static UILabel *DMMenuLabel(NSString *text, BOOL bold) {
         }
     } else if (w) {
         [self focusWindow:w];
+        UIView<UIKeyInput> *tin = [self textInputUnderCursorInWindow:w];
+        if (tin && [self showTextMenuForInput:tin]) return;
         [titles addObject:@"Close"];
         [actions addObject:[^{ [ws closeWindow:w]; } copy]];
         [titles addObject:@"Minimize"];

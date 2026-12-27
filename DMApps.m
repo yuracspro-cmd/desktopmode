@@ -23,6 +23,11 @@ static UILabel *DMLabel(CGRect f, CGFloat size, CGFloat weight, UIColor *color) 
     NSArray<NSString *> *_entries;
 }
 
+// Тема сменилась: ячейки перерисовываются с новыми цветами текста
+- (void)dm_themeDidChange {
+    [_table reloadData];
+}
+
 - (instancetype)initWithFrame:(CGRect)f {
     self = [super initWithFrame:f];
     if (!self) return nil;
@@ -105,6 +110,7 @@ static UILabel *DMLabel(CGRect f, CGFloat size, CGFloat weight, UIColor *color) 
     NSString *name = _entries[(NSUInteger)ip.row];
     cell.textLabel.text = name;
     cell.textLabel.textColor = DMThemeColor(DMThemeText);
+    DMThemeSkipTextColor(cell.textLabel);
     cell.imageView.image = DMMakeRowGlyph([self isDirectory:name], 18);
     return cell;
 }
@@ -418,6 +424,7 @@ static UIButton *DMToolButton(NSString *title, CGFloat size) {
 @interface DMSettingsSidebar : UIView <DMPointerTarget>
 @property (nonatomic, copy) void (^onSelect)(NSInteger idx);
 @property (nonatomic, assign) NSInteger selected;
+- (void)refreshTheme;
 - (instancetype)initWithFrame:(CGRect)f items:(NSArray<NSDictionary *> *)items
                    deviceName:(NSString *)name subtitle:(NSString *)sub;
 @end
@@ -482,6 +489,7 @@ static const CGFloat kSideRowH = 34.0;
 
         UILabel *t = DMLabel(CGRectMake(54, y, f.size.width - 64, kSideRowH), 14, 0.0, [UIColor colorWithWhite:0.1 alpha:1]);
         t.text = items[i][@"title"];
+        DMThemeSkipTextColor(t);   // цвет задаёт setSelected: по теме
         [self addSubview:t];
         [_titles addObject:t];
     }
@@ -495,6 +503,10 @@ static const CGFloat kSideRowH = 34.0;
     for (NSUInteger i = 0; i < _titles.count; i++) {
         _titles[i].textColor = ((NSInteger)i == sel) ? [UIColor whiteColor] : DMThemeColor(DMThemeText);
     }
+}
+
+- (void)refreshTheme {
+    [self setSelected:_selected];
 }
 
 - (void)dm_clickAtPoint:(CGPoint)p count:(NSInteger)count {
@@ -582,6 +594,11 @@ static NSString *DMBytesString(unsigned long long b) {
     NSInteger _tab;
     CGFloat _builtWidth;
     CGFloat _y;
+}
+
+// Тема сменилась: подписи боковой панели берут цвета у темы сами
+- (void)dm_themeDidChange {
+    [_side refreshTheme];
 }
 
 static const CGFloat kSideW = 210.0;
@@ -932,6 +949,7 @@ static const CGFloat kPad = 26.0;
         ? [NSString stringWithFormat:@"%.0f × %.0f", _screenSize.width, _screenSize.height] : @"-";
     [self addCard:@[
         @[ @"Appearance", [self segmentForKey:@"darkTheme" titles:@[ @"Light", @"Dark" ] def:0 width:160] ],
+        @[ @"Window layout", [self segmentForKey:@"tiling" titles:@[ @"Free", @"Tiled" ] def:0 width:160] ],
         @[ @"Desktop resolution", res ],
         @[ @"Scale", [NSString stringWithFormat:@"@%.0fx", _screenScale > 0 ? _screenScale : 1] ],
         @[ @"Menu bar clock", [self segmentForKey:@"clock12" titles:@[ @"24-hour", @"12-hour" ] def:0 width:180] ],

@@ -23,3 +23,7 @@ FOUNDATION_EXPORT UIColor *DMThemeColor(DMThemeRole role);
 // Перекрашивает серые цвета во вью и во всех вложенных (оттенки серого переворачиваются, цветные остаются).
 // Исходные цвета запоминаются, поэтому вызов можно повторять при каждой смене темы.
 FOUNDATION_EXPORT void DMThemeApplyToView(UIView *root);
+
+// Пометить вью (UILabel, UITextView, UITextField, UIButton), у которого цвет текста уже выбран по теме через
+// DMThemeColor: DMThemeApplyToView не будет его перекрашивать (иначе цвет перевернётся второй раз).
+FOUNDATION_EXPORT void DMThemeSkipTextColor(UIView *v);

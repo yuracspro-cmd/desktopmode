@@ -26,7 +26,11 @@ UIColor *DMThemeColor(DMThemeRole role) {
 
 #pragma mark - Перекраска готовых вью
 
-static char kOrigBG, kOrigText, kOrigSep, kOrigBtn, kOrigBtnDis;
+static char kOrigBG, kOrigText, kOrigSep, kOrigBtn, kOrigBtnDis, kSkipText;
+
+void DMThemeSkipTextColor(UIView *v) {
+    objc_setAssociatedObject(v, &kSkipText, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 // Оттенок серого -> тёмный вариант; цветные не трогаем
 static UIColor *DMDarkVariant(UIColor *c) {
@@ -56,7 +60,9 @@ static void DMApplyRec(UIView *v, BOOL dark) {
 
     DMRecolor(v, &kOrigBG, ^UIColor *{ return v.backgroundColor; }, ^(UIColor *c) { v.backgroundColor = c; }, dark);
 
-    if ([v isKindOfClass:[UILabel class]]) {
+    if (objc_getAssociatedObject(v, &kSkipText)) {
+        // цвет текста выбран по теме самим вью: оставляем как есть
+    } else if ([v isKindOfClass:[UILabel class]]) {
         UILabel *l = (UILabel *)v;
         DMRecolor(l, &kOrigText, ^UIColor *{ return l.textColor; }, ^(UIColor *c) { if (c) l.textColor = c; }, dark);
     } else if ([v isKindOfClass:[UITextView class]]) {
